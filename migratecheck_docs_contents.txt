@@ -1,0 +1,122 @@
+MIGRATECHECK KNOWLEDGE PACK: CONTENTS OF migratecheck_docs.zip
+================================================================
+
+Project: MigrateCheck, an AI-assisted workflow for application modernization intake
+Fictional firm: Northfield Digital
+Everything in the zip is fictional and was written for this project. No real person,
+company policy or contact detail is included.
+
+Zip structure (28 entries: 24 documents, 1 CSV, 1 README, 2 folders)
+
+  migratecheck_docs.zip
+  |-- README.md
+  |-- data/
+  |     `-- systems.csv
+  `-- docs/
+        `-- GL-001.md ... GL-024.md
+
+
+1. DOCUMENT FORMAT
+------------------
+Every file in docs/ has the same front matter, then a title and 103-138 words of body:
+
+  ---
+  id: GL-004
+  title: Replatform decision guide
+  category: strategy
+  last_reviewed: 2026-09-14
+  applies_to_tier: "1,2,3"
+  ---
+
+  category       = the metadata field to use as the retrieval filter (R-02)
+  last_reviewed  = the date to show beside each source in the answer (R-02)
+
+
+2. THE 24 DOCUMENTS
+-------------------
+ID      Title                          Category   Tiers  Reviewed  Core rule
+GL-001  Retain                         strategy   1,2,3  09-02     Keep when supported and compliant; review within 12 months (tier 1) or 24 months (tier 2 and 3)
+GL-002  Retire                         strategy   1,2,3  09-02     Under 50 active users in 90 days, or duplicated; tier 1 needs Architecture Board sign-off
+GL-003  Rehost                         strategy   2,3    08-02     Blocked for systems over 20 years old on end-of-support runtimes, and for regulated data going abroad
+GL-004  Replatform                     strategy   1,2,3  09-14     Sound logic but end-of-life database or runtime, e.g. DB2 to in-country PostgreSQL
+GL-005  Refactor                       strategy   1,2,3  09-09     Valuable but hard-to-change code; tier 1 needs Architecture Board review
+GL-006  Rebuild                        strategy   1,2    09-09     Last resort; needs a business case and a reason replatform and refactor were rejected
+GL-007  Choosing between strategies    strategy   1,2,3  09-20     Six ordered questions: retire, retain, rehost, replatform, refactor, rebuild
+GL-008  Cloud readiness checklist      readiness  1,2,3  08-18     Missing owner, tier, data class or dependencies = ask the requester; 3+ gaps = not ready
+GL-009  Dependency mapping             readiness  1,2,3  08-18     More than 5 dependencies = high complexity; notify dependants 30 days before cutover
+GL-010  Licensing constraints          readiness  1,2,3  08-25     Report constraints, never prices; expiry inside the window goes to procurement
+GL-011  COBOL and mainframe            technical  1,2    09-05     Prefer replatform for stable logic; parallel comparison for one full business cycle
+GL-012  Database migration patterns    technical  1,2,3  09-12     Four patterns; copies and backups follow residency rules; tier 1 uses replication
+GL-013  Oracle Forms and Java 6        technical  2,3    09-12     End-of-support runtimes usually fail the security baseline; wrap with APIs, migrate in slices
+GL-014  API wrapping                   technical  1,2,3  08-30     A wrapper is a bridge and needs a removal date
+GL-015  Batch job migration            technical  1,2,3  08-30     Inventory jobs; test month-end volumes; batch window must fit the SLA window
+GL-016  Data residency                 risk       1,2,3  10-05     Regulated data stays in-country incl. backups and test copies; only a Risk Council waiver overrides
+GL-017  Regulated data handling        risk       1,2,3  10-05     Encrypt, mask in test, delete extracts in 7 days, mask emails and phones
+GL-018  Security baseline              risk       1,2,3  09-28     Result is pass, pass with actions or fail; a fail blocks rehost and retain
+GL-019  SLA tiers and windows          risk       1,2,3  09-28     Tier 1: 4 h, Saturday 01:00-05:00. Tier 2: 8 h. Tier 3: 24 h. Tier 1 blackout at period-end
+GL-020  Cutover policy                 process    1,2,3  10-12     Runbook, go/no-go checklist, tier 1 rehearsal, 14-day hypercare for tier 1
+GL-021  Rollback policy                process    1,2,3  10-12     Tier 1 rollback tested within 14 days before cutover; source read-only 14 days (tier 1) or 7
+GL-022  Decommissioning checklist      process    1,2,3  10-19     Signed checklist; never delete data under legal hold
+GL-023  Effort estimate bands          process    1,2,3  10-19     S up to 4 wk, M 5-12, L 13-26, XL over 26; an estimate, not a price
+GL-024  Escalation rules               process    1,2,3  10-26     Architecture Board, Risk Council, procurement or owner team; 3 failed review attempts go to a person
+
+(All last_reviewed dates are in 2026.)
+
+Category counts: strategy 7, readiness 3, technical 5, risk 4, process 5.
+
+
+3. data/systems.csv
+-------------------
+15 fictional systems. Columns:
+  system_id, name, language, age_years, database, users, criticality, data_class,
+  dependencies, owner_team
+
+  Tier 1, regulated: SYS-004 LedgerOne (COBOL, DB2, 28 yrs), SYS-007 PaymentsBatch,
+                     SYS-011 CustomerMaster, SYS-015 RiskCalc
+  Tier 2:            SYS-002 ClaimsDesk, SYS-005 PolicyStore (Java 6, regulated),
+                     SYS-010 ProcureTrack, SYS-013 FieldService
+  Tier 3:            SYS-001, SYS-003, SYS-006, SYS-008 (Oracle Forms 6i),
+                     SYS-009 PortalLite (Java 6), SYS-012, SYS-014
+
+  There is no SYS-999, so "Assess SYS-999" is a clean tool-failure test.
+  SYS-004 depends on SYS-007 and SYS-011, which gives the dependency rule something to find.
+
+
+4. WHAT IS NOT IN THE ZIP
+-------------------------
+- No code, prompts or scenarios.
+- No documents on quantum databases, vendor prices or product comparisons. This is
+  deliberate, so scenario 4 ("Can we migrate to a quantum database?") returns "I do not know".
+- README.md is a placeholder. The real README still needs: business and user, Mermaid
+  diagram, run steps with the AWS profile, results table, improvement, limitations,
+  contributions.
+
+
+5. IDS TO USE IN scenarios.md
+-----------------------------
+Earlier examples in the planning chat used different ids. Use these:
+
+  Topic                  Use
+  Replatform guide       GL-004
+  Rehost guide           GL-003
+  Data residency         GL-016
+  Rollback               GL-021
+  Database migration     GL-012
+  Strategy comparison    GL-007
+
+Scenario 6 (reviewer rejects, loop retries): a first draft that rehosts SYS-004 to an
+overseas region should be rejected citing GL-016 and GL-003. The corrected draft is a
+replatform to in-country managed PostgreSQL, citing GL-004.
+
+
+6. CHECKLIST BEFORE COMMITTING
+------------------------------
+[ ] Both of you read every document and edit anything you could not defend aloud.
+[ ] README states the data is fictional and written by the team, and lists the public
+    concepts used for inspiration (AWS and Microsoft migration strategies, PIPEDA principles).
+[ ] Commit in two pull requests (GL-001 to GL-012, then GL-013 to GL-024 plus systems.csv),
+    each reviewed by the other person.
+[ ] Documents are short (about 120 words), so most become one chunk. If chunk size is your
+    improvement experiment, lengthen a few documents first or the change will not show up.
+[ ] Reviewer checklist wording mirrors the strict rules (for example, regulated data abroad
+    must be rejected).
