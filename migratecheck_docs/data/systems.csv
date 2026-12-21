@@ -1,0 +1,16 @@
+system_id,name,language,age_years,database,users,criticality,data_class,dependencies,owner_team
+SYS-001,HR Portal,Java 11,6,PostgreSQL,2400,tier3,internal,,People Systems
+SYS-002,ClaimsDesk,Java 8,11,Oracle,850,tier2,regulated,SYS-004;SYS-005,Claims Ops
+SYS-003,ReportHub,Python 3.6,7,MySQL,150,tier3,internal,SYS-004,Finance Analytics
+SYS-004,LedgerOne,COBOL,28,DB2,1200,tier1,regulated,SYS-007;SYS-011,Core Finance
+SYS-005,PolicyStore,Java 6,16,Oracle,600,tier2,regulated,SYS-004,Policy Admin
+SYS-006,Intranet CMS,PHP 5.6,12,MySQL,3000,tier3,internal,,Digital Workplace
+SYS-007,PaymentsBatch,COBOL,25,DB2,40,tier1,regulated,SYS-004,Core Finance
+SYS-008,VendorForms,Oracle Forms 6i,21,Oracle,90,tier3,internal,SYS-010,Procurement
+SYS-009,PortalLite,Java 6,14,Oracle,300,tier3,internal,SYS-004,Client Services
+SYS-010,ProcureTrack,.NET 4.5,10,SQL Server,210,tier2,internal,,Procurement
+SYS-011,CustomerMaster,C++,19,Sybase,900,tier1,regulated,SYS-004;SYS-002,Customer Data
+SYS-012,LegacyArchive,Perl,22,Oracle,12,tier3,internal,,Records
+SYS-013,FieldService,.NET 6,4,SQL Server,700,tier2,internal,SYS-011,Operations
+SYS-014,TimesheetOld,Visual Basic 6,24,Access,35,tier3,internal,,Operations
+SYS-015,RiskCalc,Java 8,9,DB2,110,tier1,regulated,SYS-004;SYS-011,Risk
