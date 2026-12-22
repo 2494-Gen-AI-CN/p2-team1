@@ -1,25 +1,31 @@
 """Classify incoming messages into routing categories."""
 
+from typing import get_args
+
 from langchain_aws import ChatBedrockConverse
-from pydantic import BaseModel
 
 import config
 from state import Route, State
 
+_ALLOWED: tuple[str, ...] = get_args(Route)
 
-class _ClassifyOut(BaseModel):
-    route: Route
+_RULES = """Classify the message into exactly one of these labels and reply with ONLY that label — no punctuation, no explanation:
 
+guideline_question
+assessment_request
+missing_details
+other
 
-_RULES = """Classify the message into exactly one category:
+Definitions:
+  guideline_question  — a question about migration policies, guidelines, or a system already mentioned in history
+                        (follow-up questions using "it", "its", "this system", "what about" also fall here)
+  assessment_request  — a request to ASSESS or MIGRATE a named system; must include a SYS-NNN id or clear system name
+  missing_details     — explicitly asks to assess/migrate/evaluate a system but gives NO system identifier at all
+                        (do NOT use this for short follow-up questions or pronoun references to prior turns)
+  other               — clearly off-topic (personal chat, cooking, sports, etc.)
+                        NOT for edge-case or unusual migration questions — those are guideline_question
 
-guideline_question  — a question about migration policies or guidelines
-assessment_request  — a request to assess a named system (must include a SYS-NNN id or a clear system name)
-missing_details     — an assessment-like request that lacks a system identifier
-other               — anything unrelated to application migration
-
-Use conversation history to resolve follow-ups before classifying.
-Return only the category label."""
+Use conversation history to resolve pronouns and follow-ups before classifying."""
 
 
 def classify_message(state: State) -> Route:
@@ -40,7 +46,13 @@ def classify_message(state: State) -> Route:
         credentials_profile_name=config.AWS_PROFILE,
         temperature=0,
     )
-    result: _ClassifyOut = model.with_structured_output(_ClassifyOut).invoke(
-        [("system", _RULES), ("human", prompt)]
-    )
-    return result.route
+    response = model.invoke([("system", _RULES), ("human", prompt)])
+    text = response.content.strip().lower().replace(" ", "_").replace("-", "_")
+
+    for route in _ALLOWED:
+        if text == route:
+            return route
+    for route in _ALLOWED:
+        if route in text:
+            return route
+    return "other"

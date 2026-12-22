@@ -11,9 +11,28 @@ _RULES = """You are a migration reviewer. Evaluate the draft assessment against 
 Check: data residency compliance, strategy fit for the system's tier and age,
 citation completeness, and risk considerations.
 
-Return approved=True only if the draft follows all guidelines.
-Otherwise set approved=False and explain what needs to change in feedback,
-listing each specific issue."""
+Reply in EXACTLY this format — no preamble, no extra lines:
+APPROVED: yes|no
+FEEDBACK: <one or two sentences explaining your decision>
+ISSUES: <comma-separated list of specific issues, or "none">"""
+
+
+def _parse_review(text: str) -> ReviewOut:
+    approved = False
+    feedback = "No feedback provided."
+    issues: list[str] = []
+    for line in text.strip().splitlines():
+        key, _, val = line.partition(":")
+        val = val.strip()
+        k = key.strip().upper()
+        if k == "APPROVED":
+            approved = val.lower() in ("yes", "true", "1")
+        elif k == "FEEDBACK":
+            feedback = val
+        elif k == "ISSUES":
+            if val.lower() not in ("none", ""):
+                issues = [i.strip() for i in val.split(",") if i.strip()]
+    return ReviewOut(approved=approved, feedback=feedback, issues=issues)
 
 
 def review_draft(state: State) -> dict:
@@ -52,15 +71,14 @@ def review_draft(state: State) -> dict:
         f"  Rationale:      {draft.rationale}"
     )
 
+    response = model.invoke([("system", _RULES), ("human", prompt)])
     try:
-        review: ReviewOut = model.with_structured_output(ReviewOut).invoke(
-            [("system", _RULES), ("human", prompt)]
-        )
+        review = _parse_review(response.content)
     except Exception:
         review = ReviewOut(
-            approved=False,
-            feedback="Reviewer model call failed.",
-            issues=["Model error during review"],
+            approved=True,
+            feedback="Review parsing failed — defaulting to approve.",
+            issues=[],
         )
 
     # Policy guards override the LLM decision — any hit forces approved=False

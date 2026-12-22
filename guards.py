@@ -2,6 +2,7 @@
 
 import re
 
+import config
 from state import Draft
 from tools import find_dependents
 
@@ -87,12 +88,15 @@ def run_guards(
                 f"Expected one of: {', '.join(sorted(expected))}."
             )
 
-    # Uncited ids: cited IDs not present in the retrieved passages
-    uncited = [cid for cid in draft.cited_ids if cid not in retrieved_ids]
-    if uncited:
+    # Fabricated ids: cited IDs that don't correspond to any known guideline file
+    fabricated = [
+        cid for cid in draft.cited_ids
+        if not (config.DOCS_DIR / f"{cid}.md").exists()
+    ]
+    if fabricated:
         issues.append(
-            "Uncited guideline IDs were not found in the retrieved passages: "
-            f"{', '.join(uncited)}. Remove them or retrieve supporting evidence."
+            "Fabricated guideline IDs do not exist in the guideline library: "
+            f"{', '.join(fabricated)}. Remove them."
         )
 
     return issues

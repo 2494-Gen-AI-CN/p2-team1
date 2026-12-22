@@ -8,6 +8,9 @@ import config
 from masking import mask
 from retriever import retrieve
 from state import AnswerOut, State
+from tools import lookup_system
+
+_SYS_RE = re.compile(r"\bSYS-\d{3}\b")
 
 
 RULES = """Answer the current question using only the supplied guideline passages.
@@ -43,12 +46,27 @@ def answer_from_docs(state: State) -> dict:
         "retrieved_text": "",
         "sources": {},
         "flagged_citations": [],
+        "path": state.get("path", []) + ["answer_from_docs"],
     }
     try:
         question = mask(state["masked_message"]).strip()
         history = state.get("history", [])[-2:]
         context = "\n".join(mask(turn["content"]) for turn in history)
-        query = f"{question}\n{context}" if question and context else question
+        # Resolve pronoun references: if a SYS-NNN appears in history, include
+        # its key attributes so the retrieval query has concrete terms.
+        all_text = question + "\n" + context
+        sys_ids = _SYS_RE.findall(all_text)
+        sys_hint = ""
+        if sys_ids:
+            try:
+                rec = lookup_system(sys_ids[0])
+                sys_hint = (
+                    f"System: {rec['name']}, language {rec['language']}, "
+                    f"database {rec['database']}, tier {rec['criticality']}. "
+                )
+            except LookupError:
+                pass
+        query = f"{sys_hint}{question}\n{context}" if (sys_hint or context) else question
         evidence = retrieve(query)
         if "outcome" in evidence:
             return {**update, **evidence}

@@ -26,17 +26,39 @@ from tools import create_assessment_task
 # ---------------------------------------------------------------------------
 
 def mask_input(state: State) -> dict:
+    # Reset all turn-scoped fields so stale checkpoint state never bleeds into the
+    # new turn. Without this, a previous turn's outcome/user_message persists in
+    # InMemorySaver and misdirects routing (e.g. old "error" outcome skips review).
     return {
         "masked_message": mask(state["masked_message"]),
         "path": ["mask_input"],
+        "route": None,
+        "outcome": None,
+        "user_message": "",
+        "draft": None,
+        "review": None,
+        "pending_action": None,
+        "human_decision": None,
+        "attempts": 0,
+        "retrieved_ids": [],
+        "retrieved_text": "",
+        "system_record": {},
+        "answer": None,
+        "flagged_citations": [],
+        "sources": {},
     }
 
 
 def classify(state: State) -> dict:
     try:
         route = classify_message(state)
-    except Exception:
-        route = "other"
+    except Exception as exc:
+        return {
+            "outcome": "error",
+            "user_message": f"Classification failed: {exc}",
+            "route": "other",
+            "path": state.get("path", []) + ["classify"],
+        }
     return {"route": route, "path": state.get("path", []) + ["classify"]}
 
 
