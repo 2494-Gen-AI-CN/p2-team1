@@ -133,9 +133,11 @@ def missing_details(state: State) -> dict:
 
 
 def other(state: State) -> dict:
+    if state.get("outcome") == "error":
+        return {}
     return {
-        "outcome": "cannot_answer",
-        "user_message": "I can only help with migration guideline questions and system assessments.",
+        "outcome": "sent_to_person",
+        "user_message": "This request is outside migration support. Simulated handoff to a person.",
         "path": state.get("path", []) + ["other"],
     }
 

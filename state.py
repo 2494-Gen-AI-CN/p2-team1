@@ -42,6 +42,7 @@ class State(TypedDict, total=False):
     conversation_id: Required[str]
     masked_message: Required[str]
     history: list[dict[str, str]]  # role and content
+    last_system_id: str  # Survives turn resets in this conversation.
     route: Route
     retrieved_ids: list[str]
     retrieved_text: str

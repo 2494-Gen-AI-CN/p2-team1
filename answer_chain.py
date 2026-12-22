@@ -7,11 +7,9 @@ from langchain_aws import ChatBedrockConverse
 import config
 from masking import mask
 from retriever import retrieve
+from roles.triage import resolve_system_id
 from state import AnswerOut, State
 from tools import lookup_system
-
-_SYS_RE = re.compile(r"\bSYS-\d{3}\b")
-
 
 RULES = """Answer the current question using only the supplied guideline passages.
 Use conversation context only to understand follow-ups, never as evidence.
@@ -52,21 +50,20 @@ def answer_from_docs(state: State) -> dict:
         question = mask(state["masked_message"]).strip()
         history = state.get("history", [])[-2:]
         context = "\n".join(mask(turn["content"]) for turn in history)
-        # Resolve pronoun references: if a SYS-NNN appears in history, include
-        # its key attributes so the retrieval query has concrete terms.
-        all_text = question + "\n" + context
-        sys_ids = _SYS_RE.findall(all_text)
-        sys_hint = ""
-        if sys_ids:
+        system_id = resolve_system_id(state)
+        if system_id:
             try:
-                rec = lookup_system(sys_ids[0])
-                sys_hint = (
-                    f"System: {rec['name']}, language {rec['language']}, "
-                    f"database {rec['database']}, tier {rec['criticality']}. "
-                )
+                rec = lookup_system(system_id)
             except LookupError:
-                pass
-        query = f"{sys_hint}{question}\n{context}" if (sys_hint or context) else question
+                rec = None
+            if rec:
+                update["last_system_id"] = system_id
+                database = rec["database"]
+                if re.fullmatch(r"(?:and\s+)?what about its database[?.!]?", question, re.I):
+                    question = f"What migration guidance applies to the {database} database of {system_id}?"
+                else:
+                    question = f"{question} ({system_id}, {rec['language']}, database {database})"
+        query = question if system_id else f"{question}\n{context}".strip()
         evidence = retrieve(query)
         if "outcome" in evidence:
             return {**update, **evidence}

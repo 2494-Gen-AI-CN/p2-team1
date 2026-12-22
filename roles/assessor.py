@@ -1,15 +1,12 @@
 """Build a migration assessment draft for a given system."""
 
-import re
-
 from langchain_aws import ChatBedrockConverse
 
 import config
 from retriever import retrieve
+from roles.triage import resolve_system_id
 from state import Draft, State
 from tools import lookup_system
-
-SYS_RE = re.compile(r"\bSYS-\d{3}\b")
 
 _RULES = """You are a migration assessor. Given the system record and guideline passages,
 produce a structured migration assessment.
@@ -65,22 +62,14 @@ def _enrich_evidence(evidence: dict, extra_ids: list[str]) -> dict:
 def build_draft(state: State) -> dict:
     path = state.get("path", []) + ["worker"]
 
-    # Find system id in current message, then fall back to history
-    ids = SYS_RE.findall(state["masked_message"])
-    if not ids:
-        for turn in reversed(state.get("history", [])):
-            ids = SYS_RE.findall(turn.get("content", ""))
-            if ids:
-                break
-
-    if not ids:
+    system_id = resolve_system_id(state)
+    if not system_id:
         return {
             "outcome": "needs_details",
             "user_message": "Please provide the system ID (e.g. SYS-004) so I can run the assessment.",
             "path": path,
         }
 
-    system_id = ids[0]
     try:
         system_record = lookup_system(system_id)
     except LookupError as exc:
@@ -166,6 +155,7 @@ def build_draft(state: State) -> dict:
 
     attempts = state.get("attempts", 0) + 1
     return {
+        "last_system_id": system_id,
         "system_record": system_record,
         "retrieved_ids": evidence["retrieved_ids"],
         "retrieved_text": evidence["retrieved_text"],
