@@ -1,5 +1,7 @@
 """Display the graph path and handle the human-approval pause in Streamlit."""
 
+from html import escape
+
 import streamlit as st
 from langgraph.types import Command
 
@@ -10,7 +12,9 @@ def render_path(state: dict, cfg: dict) -> None:
     """Draw the execution path and, if paused, the approval panel."""
     path = state.get("path", [])
     if path:
-        st.caption("Path: " + " → ".join(path))
+        with st.expander("Workflow path"):
+            steps = [f"<span>{escape(step)}</span>" for step in path]
+            st.html('<div class="workflow">' + " → ".join(steps) + "</div>")
 
     snapshot = graph.get_state(cfg)
     if not snapshot.next:
@@ -19,7 +23,7 @@ def render_path(state: dict, cfg: dict) -> None:
     # --- Paused at human_approval ---
     pending = state.get("pending_action") or {}
 
-    st.divider()
+    st.subheader("Review assessment")
     st.warning("**Awaiting your approval.** This action is SIMULATED — it writes to a local file only, not any real system.")
 
     if pending:
@@ -31,12 +35,13 @@ def render_path(state: dict, cfg: dict) -> None:
         with col_b:
             cited = pending.get("cited_ids", [])
             st.markdown(f"**Cites**  \n{', '.join(cited) if cited else '—'}")
-        st.text_area("Rationale", value=pending.get("rationale", ""), disabled=True, height=120)
+        st.markdown("**Rationale**")
+        st.text(pending.get("rationale", ""))
 
-    col1, col2, _ = st.columns([1, 1, 4])
-    if col1.button("Approve", type="primary", key="btn_approve"):
+    col1, col2 = st.columns(2)
+    if col1.button("Approve", type="primary", key="btn_approve", width="stretch"):
         graph.invoke(Command(resume="approve"), config=cfg)
         st.rerun()
-    if col2.button("Reject", key="btn_reject"):
+    if col2.button("Reject", key="btn_reject", width="stretch"):
         graph.invoke(Command(resume="reject"), config=cfg)
         st.rerun()

@@ -1,9 +1,35 @@
 """Display a MigrateCheck reply. The graph and app handle approval and actions."""
 
+import re
+from html import escape
+
+import frontmatter
 import streamlit as st
+from yaml import YAMLError
+
+from config import DOCS_DIR
+from theme import apply_theme
 
 from masking import mask
 from state import AnswerOut, Draft, State
+
+
+def render_source(key: str, title: str) -> None:
+    """Display metadata for a citation already validated by the answer chain."""
+    metadata = {}
+    if re.fullmatch(r"GL-[0-9]{3}", key):
+        try:
+            metadata = frontmatter.load(str(DOCS_DIR / f"{key}.md")).metadata
+        except (OSError, ValueError, YAMLError):
+            pass
+    category = escape(str(metadata.get("category", "Unavailable")))
+    date = escape(str(metadata.get("last_reviewed", "Unavailable")))
+    st.html(f"""
+        <div class="source">
+            <b>{escape(key)}</b><strong>{escape(mask(title))}</strong>
+            <span>Category · {category}</span><span>Reviewed · {date}</span>
+        </div>
+    """)
 
 
 def render_reply(state: State) -> None:
@@ -65,13 +91,14 @@ def render_reply(state: State) -> None:
     if sources:
         st.markdown("**Sources**")
         for key, title in sources.items():
-            st.text(mask(f"{key} — {title}"))
+            render_source(key, title)
     if flagged:
         st.warning("Unverified citations were excluded from the sources.")
         st.text(mask(", ".join(flagged)))
 
 
 if __name__ == "__main__":
+    apply_theme()
     st.title("MigrateCheck · Sample reply")
     render_reply({
         "conversation_id": "demo",

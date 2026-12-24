@@ -1,6 +1,7 @@
 """MigrateCheck Streamlit app."""
 
 import uuid
+from theme import apply_theme
 
 import streamlit as st
 
@@ -8,7 +9,8 @@ from masking import mask
 from page_path import render_path
 from page_reply import render_reply
 
-st.set_page_config(page_title="MigrateCheck", page_icon="🔍", layout="centered")
+st.set_page_config(page_title="MigrateCheck", page_icon=":material/layers:", layout="wide")
+apply_theme()
 
 
 @st.cache_resource
@@ -31,26 +33,32 @@ g = get_graph()
 thread_cfg = {"configurable": {"thread_id": st.session_state.conv_id}}
 
 # ---------------------------------------------------------------------------
-# Sidebar
-# ---------------------------------------------------------------------------
-with st.sidebar:
-    st.title("MigrateCheck")
-    st.caption("Migration assessment assistant")
-    st.divider()
-    if st.button("New conversation", use_container_width=True):
-        st.session_state.conv_id = str(uuid.uuid4())
-        st.session_state.messages = []
-        st.session_state.expecting_reply = False
-        st.rerun()
-    st.caption(f"Thread: `{st.session_state.conv_id[:8]}…`")
+# Navigation
+brand, reset = st.columns([3, 1], vertical_alignment="center")
+with brand:
+    st.html('<div class="brand"><i></i>Northfield Digital</div>')
+if reset.button("New conversation", icon=":material/add:", key="reset"):
+    st.session_state.conv_id = str(uuid.uuid4())
+    st.session_state.messages = []
+    st.session_state.expecting_reply = False
+    st.rerun()
 
-# ---------------------------------------------------------------------------
-# Page header
-# ---------------------------------------------------------------------------
-st.header("MigrateCheck")
-st.caption("All actions are **SIMULATED** — no changes to any production system.")
+welcome = not st.session_state.messages
+if welcome:
+    st.html("""
+    <div class="hero">
+      <div class="label">Application modernization</div>
+      <h1>MigrateCheck</h1>
+      <p>Ask about migration guidelines or assess a legacy system.</p>
+    </div>
+    """)
+else:
+    st.html('<div class="wordmark">MigrateCheck</div>')
 
-# ---------------------------------------------------------------------------
+notice = '<div class="notice"><b>SIMULATED</b><span>Tasks require your approval. No production systems are changed.</span></div>'
+if not welcome:
+    st.html(notice)
+
 # Check current graph state from checkpointer
 # ---------------------------------------------------------------------------
 snapshot = g.get_state(thread_cfg)
@@ -84,15 +92,16 @@ skip_last = (
 msgs_to_show = st.session_state.messages[:-1] if skip_last else st.session_state.messages
 
 for msg in msgs_to_show:
-    with st.chat_message(msg["role"]):
+    with st.chat_message(msg["role"], avatar=":material/person:" if msg["role"] == "user" else ":material/layers:"):
         st.write(msg["content"])
 
 # ---------------------------------------------------------------------------
 # Render the current graph output (pending draft or final reply)
 # ---------------------------------------------------------------------------
 if graph_state and (is_paused or graph_state.get("outcome") is not None):
-    with st.chat_message("assistant"):
-        render_reply(graph_state)
+    if not is_paused:
+        with st.chat_message("assistant", avatar=":material/layers:"):
+            render_reply(graph_state)
     render_path(graph_state, thread_cfg)
     if is_paused:
         st.stop()   # hide the input box while approval is pending
@@ -100,7 +109,26 @@ if graph_state and (is_paused or graph_state.get("outcome") is not None):
 # ---------------------------------------------------------------------------
 # Chat input
 # ---------------------------------------------------------------------------
-if prompt := st.chat_input("Ask about guidelines or request an assessment (e.g. Assess SYS-004)…"):
+prompt = None
+if welcome:
+    with st.container():
+        prompt = st.chat_input("Ask a question or assess SYS-004…")
+    st.html('<div class="examples">Try an example</div>')
+    examples = [
+        ("guides", "Guidelines", "Rehost or replatform?"),
+        ("assess", "Assessment", "Assess SYS-004 for migration."),
+        ("rules", "Data residency", "Can we host regulated data overseas?"),
+    ]
+    for col, (key, title, example) in zip(st.columns(3), examples):
+        if col.button(f"**{title}**\n\n{example}", key=key, width="stretch"):
+            prompt = example
+    st.html(notice)
+else:
+    prompt = st.chat_input("Ask a follow-up or assess a system…")
+
+
+if prompt:
+    prompt = mask(prompt)
     with st.chat_message("user"):
         st.write(prompt)
 
@@ -125,3 +153,4 @@ if prompt := st.chat_input("Ask about guidelines or request an assessment (e.g. 
             st.session_state.messages.append({"role": "assistant", "content": reply})
 
     st.rerun()
+
