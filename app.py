@@ -36,7 +36,7 @@ thread_cfg = {"configurable": {"thread_id": st.session_state.conv_id}}
 # Navigation
 brand, reset = st.columns([3, 1], vertical_alignment="center")
 with brand:
-    st.html('<div class="brand"><i></i>Northfield Digital</div>')
+    st.html('<div class="brand"><i></i></div>')
 if reset.button("New conversation", icon=":material/add:", key="reset"):
     st.session_state.conv_id = str(uuid.uuid4())
     st.session_state.messages = []
