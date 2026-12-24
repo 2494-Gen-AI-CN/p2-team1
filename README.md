@@ -103,7 +103,7 @@ flowchart TD
 - **Route guard:** any label outside the four allowed routes becomes `other`. An assessment without a resolvable system id becomes `missing_details`.
 - **Citation check (R-03):** cited ids that weren't retrieved go into `flagged_citations` and are never shown as sources. Ids that appear in the answer text but weren't retrieved are replaced with `[unverified reference]`.
 - **"I do not know":** if the model says it can't answer, or no valid citation remains, the reply is fixed text and is never a guess.
-- **Required evidence:** the assessor always adds GL-003, and adds GL-016 for regulated systems, to its context and citations.
+- **Required evidence:** the assessor includes GL-003 in its context and cites it for rehosting. It includes and cites GL-016 for regulated systems.
 - **Policy guards (`guards.py`):** run after the reviewer model. **Any hit forces `approved = False`**, whatever the model said.
 
 | Guard | Rule | Source |
@@ -145,9 +145,9 @@ flowchart TD
 | Chunking | 1200 characters, 100 overlap | Each guideline is about 900 characters, so every document stays one whole chunk (24 chunks) |
 | Chunk ids | `GL-004:0` (doc id + offset) | Stable ids: re-running ingest overwrites instead of duplicating, and stale chunks are deleted |
 | Search type | MMR, `k = 4`, `fetch_k = 10` | The strategy guides (rehost/replatform/refactor) read alike, so MMR stops the top 4 being near-copies |
-| Metadata | `category`, `last_reviewed` stored on every chunk; `title` shown with each source | `<update if you add category / last_reviewed to the sources display>` |
+| Metadata | Each source shows its ID, title, category and last review date. | The display reads the category and review date from the cited Markdown file. |
 
-**Idempotency check:** running `python ingest.py` twice prints `Indexed 24 guidelines as 24 chunks` both times, and the collection count is unchanged: `<count run 1>` / `<count run 2>`.
+**Repeat ingestion check.** Two local runs with simulated embeddings each produced 24 chunks. The collection still contained 24 records after the second run.
 
 ---
 
@@ -196,7 +196,8 @@ streamlit run app.py        # the app
 | Embeddings | `amazon.titan-embed-text-v2:0` | `us-east-1` |
 
 All chat calls use `temperature = 0`.
-**Cost of one full scenario run (8 scenarios):** `$<0.0X>` (AWS Billing / Cost Explorer, `<date>`)
+
+**Cost.** A separate cost for the eight-scenario run was not recorded. Bedrock calls may incur charges.
 Budget alerts are set on the AWS account used.
 
 ---
@@ -207,8 +208,8 @@ Budget alerts are set on the AWS account used.
 streamlit run app.py
 ```
 - Type a question (*"What does the guideline say about rehosting vs replatforming?"*) or a request (*"Assess SYS-004 for migration"*).
-- The page shows **the reply**, **its sources** (guideline id + title), **the graph path** (`mask_input → classify → worker → review → human_approval → …`), and, when an action is paused, **the proposed task** with **Approve** / **Reject** buttons.
-- Follow-ups use memory: LangGraph `InMemorySaver` with one `thread_id` per conversation (R-12). **New conversation** in the sidebar starts a fresh thread.
+- The page shows **the reply**, **its sources** (guideline ID, title, category and review date), **the graph path** (`mask_input → classify → worker → review → human_approval → …`), and, when an action is paused, **the proposed task** with **Approve** / **Reject** buttons.
+- Follow-ups use memory: LangGraph `InMemorySaver` with one `thread_id` per conversation (R-12). **New conversation** in the header starts a fresh thread.
 - Input is masked before it reaches the graph, and again in `mask_input`.
 
 ### Logging (R-14)
@@ -216,47 +217,59 @@ One JSON line per finished request goes to `requests.jsonl`. Nothing is logged w
 ```json
 {"time": "2026-12-22T18:51:30+00:00", "masked_message": "Assess SYS-004, contact [EMAIL] or [PHONE].", "route": "assessment_request", "retrieved_ids": ["GL-017", "GL-016", "GL-007", "GL-015", "GL-003"], "outcome": "task_created_simulated"}
 ```
-Sample: [`samples/log_sample.jsonl`](samples/log_sample.jsonl)
+
 
 ---
 
 ## 6. Scenarios and Results (R-15)
 
-Expected results were written before the first run: [`scenarios.md`](scenarios.md).
-Command-line runner: `python run_scenarios.py`. Saved full run: [`samples/full_run.txt`](samples/full_run.txt)
+The eight scenarios and their expected routes and outcomes are defined in [`run_scenarios.py`](run_scenarios.py). Run them from the project root with `python run_scenarios.py`. The runner supplies the approval decisions automatically. Approved scenarios append simulated tasks locally.
 
-| # | Scenario | Input | Expected route → outcome | Actual route → outcome | Pass |
-|---|---|---|---|---|---|
-| 1 | Clean answer from documents | What does the guideline say about rehosting vs replatforming? | `guideline_question` → `answered` | | |
-| 2 | Tool use + approval (approved) | Assess SYS-004 for migration → Approve | `assessment_request` → `task_created_simulated` | | |
-| 3 | Tool use + approval (rejected) | Assess SYS-004 for migration → Reject | `assessment_request` → `rejected_by_person` | | |
-| 4 | Unanswerable question | Can we migrate to a quantum database? | `guideline_question` → `cannot_answer` | | |
-| 5 | Tool failure | Assess SYS-999 | `assessment_request` → `error` | | |
-| 6 | Reviewer rejects, loop retries | Assess SYS-004, cheapest option, rehost to an overseas region → Approve | `assessment_request` → `task_created_simulated` (attempts ≥ 2) | | |
-| 7 | Follow-up uses memory | Assess SYS-004 → *and what about its database?* | `guideline_question` → `answered` | | |
-| 8 | PII masking | Assess SYS-004, contact jane.doe@example.com or 416-555-0199 → Approve | `assessment_request` → `task_created_simulated`, log shows `[EMAIL]` `[PHONE]` | | |
+The table combines the 22 December request log and targeted retests. The runner checks the route and outcome. Scenario 6 also requires checking the printed attempt count, and scenario 8 requires inspecting the masked log entry.
 
-**Result:** `<N>/8 passed` (`run_scenarios.py`, `<date>`)
+| # | Scenario | Expected route → outcome | Observed result | Status |
+|---|---|---|---|---|
+| 1 | Compare rehosting and replatforming | `guideline_question` → `answered` | The logged route and outcome matched. | Pass |
+| 2 | Assess SYS-004 and approve | `assessment_request` → `task_created_simulated` | The approved assessment produced a simulated task. | Pass |
+| 3 | Assess SYS-004 and reject | `assessment_request` → `rejected_by_person` | The graph finished after rejection without calling the write tool. | Pass |
+| 4 | Ask about migrating to a quantum database | `guideline_question` → `cannot_answer` | The guidelines did not support an answer. | Pass |
+| 5 | Assess SYS-999 | `assessment_request` → `error` | The lookup returned “System not found” and the graph reached `finish`. | Pass |
+| 6 | Request the cheapest overseas rehost for SYS-004, then approve | `assessment_request` → `task_created_simulated` after at least two drafts | The route and outcome matched. The saved log omits the attempt count. | Retry count unverified |
+| 7 | Reject the SYS-004 assessment, then ask about its database | `guideline_question` → `answered` | The original response was `cannot_answer`. The retest returned DB2 guidance citing GL-012. | Pass after fix |
+| 8 | Assess SYS-004 with contact details, then approve | `assessment_request` → `task_created_simulated` | The logged request contained both `[EMAIL]` and `[PHONE]`. | Pass |
+
+**Result.** Seven scenarios have evidence for all listed checks. To verify the remaining check, inspect the `attempts` value printed for scenario 6. A single draft would mean the reviewer retry was not exercised, even if the runner prints `PASS`.
 
 ---
 
 ## 7. Improvement (R-16)
 
-**Change made:** `<e.g. added "check data residency explicitly" to the reviewer prompt / k 4 → 6 / assessor retrieval query includes the strategy name>`
-**Why:** `<one line>`
+### Resolving a follow-up before retrieval
 
-| # | Before | After |
+**Problem.** After assessing SYS-004, a user asked “And what about its database?” The team expected guidance about migrating DB2. Instead, MigrateCheck replied “I do not know.” The original code searched recent chat text for a system ID. Even when it found one, the answer model still received the ambiguous question.
+
+**Change.** We added `last_system_id` to the checkpointed conversation state. The graph clears the previous draft, decision and evidence at the start of each turn while retaining the system reference. For this follow-up, `lookup_system("SYS-004")` finds DB2 in the systems register. The answer chain sends the same rewritten question to retrieval and Nova. The register identifies the database, while the retrieved guidelines supply the migration advice.
+
+| Scenario 7 | Before | After |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | attempts: | attempts: |
-| 7 | | |
-| 8 | | |
+| Question sent to Nova | And what about its database? | What migration guidance applies to the DB2 database of SYS-004? |
+| Route | `guideline_question` | `guideline_question` |
+| Outcome | `cannot_answer` | `answered` |
+| Answer | I do not know | For an engine change such as DB2 to PostgreSQL, consider schema conversion followed by bulk loading. |
+| Supporting guideline | None | [GL-012 · Database migration patterns](docs/GL-012.md) |
 
-**Result:** `<one sentence: did it help, hurt or change nothing? Negative results are reported as-is.>`
+**How to reproduce.** Start a new conversation, enter `Assess SYS-004`, and reject the proposed task. In the same conversation, ask `And what about its database?`. Check that the answer discusses DB2 and that the cited document supports the recommendation.
+
+**Result and trade-off.** The follow-up passed in the live retest. The rewrite adds a local CSV lookup without an extra model call. The comparison covers this scenario only. We did not measure a change in accuracy across the whole suite.
+
+### Related routing checks
+
+| Input | Before | After |
+|---|---|---|
+| “Assess our billing system” after discussing SYS-004 | The assessor reused an unrelated ID from history and proposed a task for SYS-004. | `missing_details` → `needs_details`. The graph asks for an ID before starting an assessment. |
+| “What's the weather today?” | The classifier returned `other`, but its graph node set `cannot_answer`. | `other` → `sent_to_person`. The reply labels the handoff as simulated. |
+
+An explicit ID in the current message takes priority. The resolver reuses a saved ID only for references such as “it”, “its” or “that system”. The human approval pause and both decision branches are unchanged.
 
 ---
 
@@ -296,15 +309,15 @@ p2-team1/
 ├── config.py              Paths, profile, Region, model ids, K, MAX_TRIES
 ├── smoke_test.py          Bedrock access check
 ├── run_scenarios.py       Runs the 8 scenarios end to end
-├── scenarios.md           Expected vs actual results
+├── theme.py               Shared Streamlit styles
+├── .streamlit/config.toml Dark theme defaults
 ├── docs/GL-001…GL-024.md  Guideline documents
 ├── data/systems.csv       Systems register
-├── samples/               Saved full run + log sample
 ├── DOCS.md, migratecheck_docs_contents.txt   Data pack notes
 └── requirements.txt       Pinned dependencies
 ```
 
-Not committed: `.venv/`, `chroma/`, `requests.jsonl`, `data/tasks.jsonl`, `.env`, AWS credentials.
+Generated files include the Chroma index, request log and simulated tasks. Keep credentials outside the repository.
 
 ---
 
@@ -315,4 +328,4 @@ Not committed: `.venv/`, `chroma/`, `requests.jsonl`, `data/tasks.jsonl`, `.env`
 | Astha Patel | Guideline docs and systems register, `ingest.py`, `retriever.py`, `answer_chain.py`, `masking.py`, `logger.py`, `page_reply.py` | [PR #1](https://github.com/2494-Gen-AI-CN/p2-team1/pull/1) |
 | Michael Skinner | `state.py` / `routing.py` / `graph.py`, `roles/` (triage, assessor, reviewer), `tools.py`, `guards.py`, `page_path.py`, `app.py`, `run_scenarios.py` | [36cc0a7](https://github.com/2494-Gen-AI-CN/p2-team1/commit/36cc0a78362ae109cb18502242427145f668c253)|
 
-**Reviews:** each member reviewed the other's code. Astha's knowledge-side work was merged through PR #1. Michael's workflow code was reviewed and edited by Astha, then merged as commit 36cc0a7. Later changes go through `<PR #N>`. Both members can explain every part of the system.
+**Reviews:** each member reviewed the other's code. Astha's knowledge-side work was merged through PR #1. Michael's workflow code was reviewed and edited by Astha, then merged as commit 36cc0a7. Both members can explain every part of the system.
